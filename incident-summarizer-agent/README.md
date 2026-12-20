@@ -1,4 +1,4 @@
-# Datadog Incident Thread Summarizer (Slack → Jira)
+# Incident Thread Summarizer (Slack → Jira)
 
 An event-driven incident documentation pipeline built on **Datadog Workflow Automation**, **Bits Agent Builder**, and a versioned **Datadog Skills Library** skill. It reads unstructured Slack incident threads, redacts sensitive data, extracts verified facts into a strict JSON schema, formats the output for Jira, and posts clean incident updates without overwriting manual responder edits.
 
@@ -107,7 +107,7 @@ Before generating any output field, scan all extracted facts and replace sensiti
 ### Step 3: Build the Datadog Workflow
 
 1. **Trigger:** Configure a Slack shortcut/slash command or Datadog Incident trigger passing `channel_id`, `thread_ts`, and `jira_key`.
-2. **Fetch Thread:** Add a Slack action (or HTTP step calling `https://slack.com/api/conversations.replies`) to retrieve the thread messages.
+2. **Fetch Thread:** From the Datadog incident metadata, fetch the thread using variables to retrieve the thread messages.
 3. **Run Agent:** Add a **`Run Agent`** step referencing `Jira Incident Summarizer`. In **Run Instructions**, pass:
    ```text
    Use /incident-thread-extractor to summarize the following Slack incident thread for Jira ticket {{ Steps.Extract_Jira_Key.jira_key }}:
@@ -152,67 +152,18 @@ Before generating any output field, scan all extracted facts and replace sensiti
 }
 ```
 
-4. **Format Output for Jira:** Add a **Function** step after `Run Agent` to unescape literal `\n` characters and normalize Markdown into clean Jira markup:
-
-```javascript
-const res = $.Steps.Run_Agent?.finalResponse || {};
-
-function cleanField(val) {
-  if (!val) return "Not yet confirmed in thread.";
-  return String(val)
-    // Convert literal "\n" sequences into real newlines
-    .replace(/\\n/g, "\n")
-    // Normalize "\r\n" to "\n"
-    .replace(/\r\n/g, "\n")
-    // Convert Markdown bold (**text**) to Jira wiki bold (*text*)
-    .replace(/\*\*(.*?)\*\*/g, "*$1*")
-    // Convert leading "- " or "* " bullets cleanly
-    .replace(/^\s*[-*]\s+/gm, "• ")
-    .trim();
-}
-
-const status = cleanField(res.incident_status).toUpperCase();
-const whatHappened = cleanField(res.what_happened);
-const impact = cleanField(res.impact);
-const mitigation = cleanField(res.mitigation);
-const openQuestions = cleanField(res.open_questions);
-
-const formattedComment = [
-  `*Incident Update (Status: ${status})*`,
-  "",
-  "*What Happened*",
-  whatHappened,
-  "",
-  "*Impact*",
-  impact,
-  "",
-  "*Mitigation*",
-  mitigation,
-  "",
-  "*Open Questions / Unconfirmed*",
-  openQuestions
-].join("\n");
-
-return {
-  formatted_comment: formattedComment
-};
-```
-
-5. **Update Jira & Confirm:** Add a **Jira `Add comment`** step using `{{ Steps.Function.formatted_comment }}`, followed by an optional **Slack `Send message`** (in-thread) confirmation link.
+5. **Update Jira & Confirm:** Add a **Jira `Add comment`** step using `{{ Steps.Run_Agent.finalResponse.whatHappened }}` `{{ Steps.Run_Agent.finalResponse.impact }}` and so on, followed by an optional **Slack `Send message`** (in-thread) confirmation link.
 
 ---
 
 ## Trade-offs & Known Limitations
 
 - **LLMs are not a sole DLP control:** Prompt-level masking in `SKILL.md` reduces accidental leaks, but high-compliance environments should also add a deterministic pre-agent regex scrubber before LLM inference and restrict Slack secret sharing at the source.
-- **Jira Cloud vs. Data Center formatting:** The Function step outputs Jira wiki-friendly markup (`*bold*`, `• ` bullets). If using Jira Cloud REST API v3 directly with rich text, emit Atlassian Document Format (ADF) JSON instead.
 - **Slack pagination & permissions:** The Datadog Slack integration must be invited to private incident channels (`/invite @Datadog`) and have history-read scopes; long incident threads (>100 messages) require pagination on `conversations.replies`.
 - **Single-point linkage:** The workflow assumes the Jira key is passed in the trigger or extractable from the parent Slack message rather than asking the agent to guess which ticket to update.
 
 ---
 
-## Security & License
+## Security
 
 All fixtures and examples in this repository use **synthetic data only**—no real customer identifiers, internal URLs, or credentials are included.
-
-Licensed under the [MIT License](LICENSE).
