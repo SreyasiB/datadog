@@ -32,7 +32,6 @@ sequenceDiagram
     DD->>DD: Pre-redact obvious secrets/PII (JS Function)
     DD->>Agent: Run Agent with /incident-thread-extractor + JSON Output Schema
     Agent-->>DD: Strict JSON (status, what_happened, impact, mitigation, open_questions)
-    DD->>DD: Unescape \n & normalize Jira markup (format-jira-comment.js)
     DD->>Jira: Append timestamped summary comment
     DD->>Slack: Post confirmation link in thread
 ```
