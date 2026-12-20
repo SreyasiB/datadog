@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "properties": {
+    "incident_status": {
+      "type": "string",
+      "enum": ["investigating", "identified", "mitigated", "resolved", "unknown"],
+      "description": "Current operational status derived strictly from the latest confirmed messages in the thread."
+    },
+    "what_happened": {
+      "type": "string",
+      "description": "Concise bullet points summarizing trigger, confirmed root cause, affected services, and key timeline events."
+    },
+    "impact": {
+      "type": "string",
+      "description": "Concise bullet points detailing customer/system impact, error rates, or latency. Output 'Not yet confirmed in thread.' if absent."
+    },
+    "mitigation": {
+      "type": "string",
+      "description": "Concise bullet points of actions taken to mitigate or resolve the issue. Output 'Not yet confirmed in thread.' if absent."
+    },
+    "open_questions": {
+      "type": "string",
+      "description": "Unresolved questions, unverified hypotheses, or pending follow-ups. Output 'None.' if none exist."
+    }
+  },
+  "required": [
+    "incident_status",
+    "what_happened",
+    "impact",
+    "mitigation",
+    "open_questions"
+  ],
+  "additionalProperties": false
+}
