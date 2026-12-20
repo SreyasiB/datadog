@@ -1,0 +1,60 @@
+
+name: Restart Pod
+
+on:
+  workflow_dispatch:
+    inputs:
+      PROJECT_ID:
+        description: 'GCP Project ID'
+        required: true
+      PROJECT_NUMBER:
+        description: 'GCP Project Number'
+        required: true
+      GKE_CLUSTER:
+        description: 'Target GKE Cluster'
+        required: true
+      GKE_REGION:
+        description: 'GKE Cluster Region'
+        required: true
+      NAMESPACE:
+        description: 'Namespace where the pod is running'
+        required: true
+      POD_NAME:
+        description: 'Name(s) of the pod(s) to restart (comma-separated for multiple)'
+        required: true
+
+permissions:
+  contents: "write"
+  id-token: "write"
+
+jobs:
+  restart-pod:
+    runs-on: 'tridev'
+    steps:
+      - uses: actions/checkout@v3.2.0
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@3a3c4c57d294ef65efaaee4ff17b22fa88dd3c69 # v1.3.0
+        with:
+          workload_identity_provider: 'projects/${{ inputs.PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-actions/providers/github-actions-provider'
+          service_account: 'github-actions@${{ inputs.PROJECT_ID }}.iam.gserviceaccount.com'
+          project_id: ${{ inputs.PROJECT_ID }}
+
+      - name: Install kubectl
+        run: |
+          curl -LO "https://dl.k8s.io/release/v1.27.11/bin/linux/amd64/kubectl"
+          sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@35ab0d2b2d48792c19f09325413bd185c8d44394 # v1.0.2
+        with:
+          cluster_name: ${{ inputs.GKE_CLUSTER }}
+          location: ${{ inputs.GKE_REGION }}
+
+      - name: Restart Pod using Makefile
+        run: |
+          make restart-pod POD_NAME=${{ inputs.POD_NAME }} NAMESPACE=${{ inputs.NAMESPACE }}
+
+      - name: Verify Pod Restart
+        run: |
+          kubectl get pods -n ${{ inputs.NAMESPACE }}
