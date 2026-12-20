@@ -1,4 +1,4 @@
-# datadog
+# Datadog
 
 This repository serves as the central repository for all related projects utilizing Datadog for monitoring and observability.
 
